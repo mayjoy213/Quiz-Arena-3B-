@@ -31,8 +31,22 @@ export function SoloHub({quizzes,history,onPlay,onStudy,favorites=[],onFavorite,
  <div className="la-modes" aria-label="Study mode">{modes.map(m=><button key={m.id} className={`la-mode la-${m.color} ${mode===m.id?'la-selected':''}`} aria-pressed={mode===m.id} onClick={()=>{setMode(m.id);setDueOnly(false)}}><span className="la-mode-art"><SoloIcon name={m.icon}/></span><span className="la-mode-copy"><strong>{m.title}</strong><small>{m.desc}</small></span>{mode===m.id&&<span className="la-mode-check" aria-hidden="true">✓</span>}</button>)}<button className="la-mode la-create-mode" onClick={onCreate}><span className="la-mode-art"><SoloIcon name="plus"/></span><span className="la-mode-copy"><strong>Create Quiz</strong><small>Manual or AI-assisted</small></span></button></div>
  <div className="qa-hub-columns"><section ref={librarySection} className="qa-hub-library la-panel" aria-label="Study Library"><div className="la-toolbar la-solo-toolbar"><div className="la-section-title"><SoloIcon name={current.icon}/><div><h3>{current.title}</h3><small>{visible.length} {visible.length===1?'quiz':'quizzes'} available</small></div></div><div className="la-search-controls"><label className="la-search"><SoloIcon name="search"/><input ref={librarySearch} aria-label="Search saved quizzes" placeholder="Search saved quizzes" value={search} onChange={e=>setSearch(e.target.value)}/></label><button className="la-favorite-filter" aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><span aria-hidden="true">★</span> Favorites</button><select aria-label="Sort quizzes" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recent practice</option><option value="az">Name: A–Z</option><option value="progress">{mode==='practice'?'Most practiced':'Most reviewed'}</option></select></div></div>
  <div className="qa-hub-filters qa-solo-tools"><details><summary>Subject &amp; folder filters</summary><div className="qa-solo-grid"><label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option value="all">All subjects</option>{subjects.map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Folder<select value={folder} onChange={e=>setFolder(e.target.value)}><option value="all">All folders</option>{folders.map(x=><option key={x} value={x}>{x}</option>)}</select></label></div><button onClick={()=>{setSubject('all');setFolder('all');setDueOnly(false);setSearch('');setOnlyFavorites(false)}}>Reset filters</button></details>{mode!=='practice'&&<label className="qa-solo-check"><input type="checkbox" checked={dueOnly} onChange={e=>setDueOnly(e.target.checked)}/> Show decks with due or new cards</label>}</div><div className="la-library">{visible.map(({q,ids,favorite,attempts,best,last,known,review})=>{const count=q.questions.length,pct=Math.round(100*known/count);return <article className={`la-panel la-quiz-tile la-${current.color}`} key={q.id}><div className="la-quiz-top"><SoloIcon name={current.icon}/><span className="la-tag">{count} {count===1?'QUESTION':'QUESTIONS'}</span><div className="la-tile-tools"><button className="la-star" aria-label={favorite?'Remove from favorites':'Add to favorites'} title={favorite?'Remove from favorites':'Add to favorites'} aria-pressed={favorite} onClick={()=>onFavorite(ids)}>{favorite?'★':'☆'}</button>{<button disabled={q.id==='starter'} className="la-edit" aria-label={`Edit ${q.title}`} title={q.id==='starter'?'Built-in quiz: duplicate to edit':'Edit saved quiz'} onClick={()=>onEdit(q)}><SoloIcon name="edit"/></button>}{<button disabled={!ids.some(id=>id!=='starter')} className="la-trash" aria-label={`Delete ${q.title}`} title={ids.some(id=>id!=='starter')?'Delete saved quiz':'Built-in quiz cannot be deleted'} onClick={()=>onDelete(ids,q.title)}><TrashIcon/></button>}</div></div><h3 title={q.title}>{q.title}</h3><small className="qa-solo-subject" title={(q.subject||'General')+(q.folder?' · '+q.folder:'')}>{q.subject||'General'}{q.folder?' · '+q.folder:''}</small><details className="qa-solo-tile-details"><summary>Manage</summary><div className="qa-solo-tile-actions"><button type="button" onClick={()=>onDuplicate(q)}>Duplicate</button><button type="button" onClick={()=>downloadJSON('quiz-'+q.id+'.json',portableQuiz(q))}>Export</button>{q.id!=='starter'&&<><button type="button" onClick={()=>{const value=prompt('Subject name',q.subject||'General');if(value!==null)onMetadata(q.id,{subject:value.trim().slice(0,100)||'General'})}}>Set subject</button><button type="button" onClick={()=>{const value=prompt('Folder name (empty = unfiled)',q.folder||'');if(value!==null)onMetadata(q.id,{folder:value.trim().slice(0,100)})}}>Set folder</button></>}</div></details>{mode==='practice'?<><div className="la-quiz-stats"><span><b>{attempts.length}</b> attempts</span><span><b>{best}</b> / {totalPoints(q)} pts best</span></div><small className="la-last">Last played: {last?new Date(last).toLocaleDateString():'Not yet'}</small></>:<><div className="la-quiz-stats"><span><b>{known}</b> known</span><span><b>{review}</b> need review</span><span><b>{count-known-review}</b> new</span><span><b>{mounted?dueCount(q):0}</b> due</span></div><div className="la-progress-row"><div className="la-progress" role="progressbar" aria-label="Known questions" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{width:`${pct}%`}}/></div><b>{pct}%</b></div></>}<button className="yellow la-quiz-action" onClick={()=>mode==='practice'?onPlay(q):onStudy(q,mode,dueOnly)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>{mode==='practice'?'Start practice':mode==='cards'?'Study flashcards':'Start active recall'}</button></article>})}</div>
- {!visible.length&&<div className="la-panel la-empty"><img src="/assets/illustrations/empty-quizzes.png" alt=""/><h3>{onlyFavorites?'No matching favorites':search?'No matching quizzes':'No saved quizzes yet'}</h3><p>{onlyFavorites?'Star a quiz to find it here.':search?'Try another search term.':'Create or save a quiz first to begin studying.'}</p>{(search||onlyFavorites||subject!=='all'||folder!=='all'||dueOnly)&&<button onClick={()=>{setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all');setDueOnly(false)}}>Show all quizzes</button>}</div>}</section><div role="complementary" aria-label="Solo study shortcuts" className="qa-hub-side qa-solo-tools"><article className="la-panel qa-hub-review"><h3>Daily review</h3><strong>{due} cards due</strong><button className="yellow" onClick={()=>{setMode('cards');setDueOnly(true);setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all')}}>Start review</button></article><article className="la-panel qa-hub-quick"><h3>Quick tools</h3><button onClick={onProgress}>Progress &amp; Rewards <span aria-hidden="true">›</span></button><button onClick={focusLibrary}>Study Library <span aria-hidden="true">›</span></button><button onClick={()=>libraryDialog.current?.showModal()}>Import / Export / Backup <span aria-hidden="true">›</span></button><button type="button" onClick={onSettings}>Study settings <span aria-hidden="true">›</span></button></article></div></div><dialog ref={libraryDialog} className="qa-hub-dialog qa-solo-tools" aria-labelledby="qa-library-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}><div className="qa-hub-dialog-body"><header><h2 id="qa-library-title">Library tools</h2><button aria-label="Close library manager" onClick={()=>libraryDialog.current?.close()}>×</button></header><section><h3>Import &amp; export</h3><label>Import text-only quiz JSON<input type="file" accept=".json" onChange={e=>{importFile(e.target.files[0]);e.target.value=''}}/></label><button onClick={()=>downloadJSON('quiz-arena-quizzes.json',quizzes.map(q=>portableQuiz(q)))}>Export all quizzes</button></section><section><h3>Backup &amp; recovery</h3><label>Restore study backup (merge)<input type="file" accept=".json" onChange={e=>{importFile(e.target.files[0],true);e.target.value=''}}/></label><button onClick={onBackup}>Export progress backup</button></section><section><h3>Offline learning</h3><button onClick={onOffline}>Download offline study player</button></section><small>Files contain quiz text and progress, not uploaded image or audio bytes. Offline player is a separate text-only tool.</small>{error&&<p role="alert">{error}</p>}</div></dialog></section>
+ {!visible.length&&<div className="la-panel la-empty"><img src="/assets/illustrations/empty-quizzes.png" alt=""/><h3>{onlyFavorites?'No matching favorites':search?'No matching quizzes':'No saved quizzes yet'}</h3><p>{onlyFavorites?'Star a quiz to find it here.':search?'Try another search term.':'Create or save a quiz first to begin studying.'}</p>{(search||onlyFavorites||subject!=='all'||folder!=='all'||dueOnly)&&<button onClick={()=>{setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all');setDueOnly(false)}}>Show all quizzes</button>}</div>}</section><div role="complementary" aria-label="Solo study shortcuts" className="qa-hub-side qa-solo-tools"><article className="la-panel qa-hub-review"><h3>Daily review</h3><strong>{due} cards due</strong><button className="yellow" onClick={()=>{setMode('cards');setDueOnly(true);setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all')}}>Start review</button></article><article className="la-panel qa-hub-quick"><h3>Quick tools</h3><button onClick={onProgress}>Progress &amp; Rewards <span aria-hidden="true">›</span></button><button onClick={focusLibrary}>Study Library <span aria-hidden="true">›</span></button><button onClick={()=>libraryDialog.current?.showModal()}>Import / Export / Backup <span aria-hidden="true">›</span></button><button type="button" onClick={onSettings}>Study settings <span aria-hidden="true">›</span></button></article></div></div>
+
+<LearningMaterialsLibrary />
+
+<dialog
+  ref={libraryDialog}
+  className="qa-hub-dialog qa-solo-tools"
+  aria-labelledby="qa-library-title"
+  onClick={e => {
+    if (e.target === e.currentTarget) e.currentTarget.close();
+  }}
+></dialog>
+ </section>
 }
+
+
 function TrashIcon(){return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></svg>}
 export function StudyDeck({quiz,initialMode='cards',onBack,favorite=false,onFavorite,preferences,onStudyRate,initialDueOnly=false}){
  const [mode,setMode]=useState(initialMode),[i,setI]=useState(0),[reveal,setReveal]=useState(false),[recall,setRecall]=useState(''),[ratings,setRatings]=useState({}),[loaded,setLoaded]=useState(false),[warning,setWarning]=useState(''),[reviewOnly,setReviewOnly]=useState(false),[order,setOrder]=useState(()=>quiz.questions.map((_,j)=>j)),[auto,setAuto]=useState(0),[flipped,setFlipped]=useState(false),[timerRun,setTimerRun]=useState(0),[schedule,setSchedule]=useState({}),[dueOnly,setDueOnly]=useState(initialDueOnly),[hintLevel,setHintLevel]=useState(0),[aiResult,setAIResult]=useState(null),[aiBusy,setAIBusy]=useState(false),[aiError,setAIError]=useState('');const aiRequest=useRef(0);
@@ -71,4 +85,269 @@ function CreationLandscape(){return <svg className="qa-create-landscape" viewBox
 export function SoloCreate({onBack,onManual,onAI,onBank,hasDraft,onMaterials,onFlashcards,character}){
  const options=[['manual','edit','Manual Creation','Write your own questions, answers, timers and points.',hasDraft?'Continue saved draft':'Create manually',onManual],['ai','magic','AI-Assisted','Generate questions from topics, documents or notes.','Generate quiz',onAI],['bank','book','Question Bank','Reuse questions from your existing saved quizzes.','Open question bank',onBank],['deck','plus','Flashcard Deck','Create your own front and back cards, then schedule reviews.','Build deck',onFlashcards]];
  return <section className="la-stack la-create-page qa-creation-hub"><NavIconButton inHeader label="Back to Solo Mode" onClick={onBack}/><header className="qa-create-banner"><div><small>CREATION HUB</small><h2>Build your next challenge.</h2><p>Create, customize and master your study materials.</p></div><div className="qa-create-character">{character}</div></header><div className="qa-create-grid">{options.map(([id,icon,title,desc,action,handler])=><article key={id} className={'la-panel qa-create-card qa-create-'+id}><div className="qa-create-card-body"><SoloIcon name={icon}/><div><h3>{title}</h3><p>{desc}</p></div></div><button type="button" onClick={handler}>{action}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button></article>)}</div><CreationLandscape/></section>
+}
+
+const learningMaterials = [
+  {
+    id: 1,
+    title: 'Introduction to Programming',
+    subject: 'Programming',
+    level: 'Beginner',
+    description: 'Learn what programming is and how computer programs work.',
+    content: [
+      {
+        heading: 'What is Programming?',
+        body: 'Programming is the process of creating instructions that tell a computer what to do. These instructions are written using programming languages such as C, C++, Java, and Python.'
+      },
+      {
+        heading: 'Why is Programming Important?',
+        body: 'Programming helps people solve problems, automate tasks, create websites, develop applications, and build software systems.'
+      },
+      {
+        heading: 'Basic Programming Concepts',
+        body: 'Some basic programming concepts include variables, data types, operators, conditional statements, loops, and functions.'
+      }
+    ]
+  },
+  {
+    id: 2,
+    title: 'Introduction to Networking',
+    subject: 'Networking',
+    level: 'Beginner',
+    description: 'Understand how computers connect and communicate.',
+    content: [
+      {
+        heading: 'What is Computer Networking?',
+        body: 'Computer networking is the connection of two or more computing devices so they can communicate and share information and resources.'
+      },
+      {
+        heading: 'Types of Networks',
+        body: 'Common network types include LAN (Local Area Network), MAN (Metropolitan Area Network), and WAN (Wide Area Network).'
+      },
+      {
+        heading: 'Network Devices',
+        body: 'Common networking devices include routers, switches, modems, and access points. These devices help connect computers and transfer data.'
+      }
+    ]
+  },
+  {
+    id: 3,
+    title: 'Database Fundamentals',
+    subject: 'Database',
+    level: 'Beginner',
+    description: 'Discover how information is stored and organized.',
+    content: [
+      {
+        heading: 'What is a Database?',
+        body: 'A database is an organized collection of information that can be stored, accessed, managed, and updated.'
+      },
+      {
+        heading: 'Database Management System',
+        body: 'A Database Management System (DBMS) is software used to create and manage databases. Examples include MySQL, PostgreSQL, and Microsoft SQL Server.'
+      },
+      {
+        heading: 'Tables, Rows, and Columns',
+        body: 'A database table organizes information into rows and columns. Each row represents a record, while each column represents a field.'
+      }
+    ]
+  },
+  {
+    id: 4,
+    title: 'Introduction to Web Development',
+    subject: 'Web Development',
+    level: 'Beginner',
+    description: 'Learn the basic technologies behind websites.',
+    content: [
+      {
+        heading: 'What is Web Development?',
+        body: 'Web development is the process of creating and maintaining websites and web applications.'
+      },
+      {
+        heading: 'HTML, CSS, and JavaScript',
+        body: 'HTML structures webpage content, CSS controls its appearance, and JavaScript adds interactivity.'
+      },
+      {
+        heading: 'Frontend and Backend',
+        body: 'Frontend development focuses on what users see and interact with. Backend development handles server-side operations, data, and application logic.'
+      }
+    ]
+  }
+];
+
+export function LearningMaterialsLibrary() {
+  const [search, setSearch] = useState('');
+  const [subject, setSubject] = useState('All');
+  const [selectedLesson, setSelectedLesson] = useState(null);
+  const [completed, setCompleted] = useState([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('qa-learning-completed') || '[]'
+      );
+      if (Array.isArray(saved)) setCompleted(saved);
+    } catch {
+      setCompleted([]);
+    }
+  }, []);
+
+  function markCompleted(id) {
+    const updated = completed.includes(id)
+      ? completed
+      : [...completed, id];
+
+    setCompleted(updated);
+
+    try {
+      localStorage.setItem(
+        'qa-learning-completed',
+        JSON.stringify(updated)
+      );
+    } catch {
+      console.warn('Could not save lesson progress.');
+    }
+  }
+
+  const subjects = [
+    'All',
+    ...new Set(learningMaterials.map(item => item.subject))
+  ];
+
+  const filteredMaterials = learningMaterials.filter(item => {
+    const matchesSubject =
+      subject === 'All' || item.subject === subject;
+
+    const matchesSearch =
+      (item.title + ' ' + item.description + ' ' + item.subject)
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+    return matchesSubject && matchesSearch;
+  });
+
+  return (
+    <section className="qa-learning-library">
+      <header className="qa-learning-header">
+        <div>
+          <span className="qa-learning-label">ARCADE / KNOWLEDGE ZONE</span>
+          <h2>Study Library</h2>
+          <p>Explore lessons, learn something new, and level up your skills!</p>
+        </div>
+        <div className="qa-learning-trophy" aria-hidden="true">🏆</div>
+      </header>
+
+      <div className="qa-learning-stats">
+        <div>
+          <span>AVAILABLE LESSONS</span>
+          <strong>{learningMaterials.length}</strong>
+        </div>
+        <div>
+          <span>COMPLETED</span>
+          <strong>{completed.length}/{learningMaterials.length}</strong>
+        </div>
+        <div>
+          <span>YOUR PROGRESS</span>
+          <strong>
+            {Math.round(
+              (completed.length / learningMaterials.length) * 100
+            )}%
+          </strong>
+        </div>
+      </div>
+
+      {selectedLesson ? (
+        <article className="qa-lesson-reader">
+          <button
+            className="qa-lesson-back"
+            onClick={() => setSelectedLesson(null)}
+          >
+            ← Back to Study Library
+          </button>
+
+          <span className="qa-learning-label">
+            {selectedLesson.subject} / {selectedLesson.level}
+          </span>
+
+          <h2>{selectedLesson.title}</h2>
+          <p className="qa-lesson-intro">{selectedLesson.description}</p>
+
+          {selectedLesson.content.map((section, index) => (
+            <section className="qa-lesson-section" key={index}>
+              <h3>{index + 1}. {section.heading}</h3>
+              <p>{section.body}</p>
+            </section>
+          ))}
+
+          <button
+            className="qa-lesson-complete"
+            onClick={() => markCompleted(selectedLesson.id)}
+            disabled={completed.includes(selectedLesson.id)}
+          >
+            {completed.includes(selectedLesson.id)
+              ? '✓ Lesson Completed'
+              : '✓ Mark as Completed'}
+          </button>
+        </article>
+      ) : (
+        <>
+          <div className="qa-learning-controls">
+            <input
+              type="search"
+              placeholder="Search lessons..."
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+              aria-label="Search lessons"
+            />
+
+            <select
+              value={subject}
+              onChange={event => setSubject(event.target.value)}
+              aria-label="Filter by subject"
+            >
+              {subjects.map(item => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </div>
+
+          <h3 className="qa-learning-subheading">
+            Choose your next lesson
+          </h3>
+
+          <div className="qa-learning-grid">
+            {filteredMaterials.map(item => (
+              <article className="qa-learning-card" key={item.id}>
+                <div className="qa-learning-card-top">
+                  <span>📚 {item.subject}</span>
+                  <span>{item.level}</span>
+                </div>
+
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+
+                <div className="qa-learning-card-bottom">
+                  <span>
+                    {completed.includes(item.id)
+                      ? '✓ Completed'
+                      : '● Not completed'}
+                  </span>
+
+                  <button onClick={() => setSelectedLesson(item)}>
+                    Read Lesson →
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {filteredMaterials.length === 0 && (
+            <div className="qa-learning-empty">
+              <h3>No lessons found</h3>
+              <p>Try another keyword or subject.</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
