@@ -1066,21 +1066,22 @@ export function LearningMaterialsLibrary() {
   }, []);
 
   function markCompleted(id) {
-    const updated = completed.includes(id)
-      ? completed
-      : [...completed, id];
+   
+const updated = completed.includes(id)
+  ? completed
+  : [...completed, id];
 
-    setCompleted(updated);
+setCompleted(updated);
 
-    try {
-      localStorage.setItem(
-        'qa-learning-completed',
-        JSON.stringify(updated)
-      );
-    } catch {
-      console.warn('Could not save lesson progress.');
-    }
-  }
+try {
+  localStorage.setItem(
+    'qa-learning-completed',
+    JSON.stringify(updated)
+  );
+} catch {
+  console.warn('Could not save lesson progress.');
+}
+}
 
   const subjects = [
     'All',
