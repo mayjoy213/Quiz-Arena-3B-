@@ -13,39 +13,913 @@ const modes=[{id:'practice',title:'Practice quizzes',desc:'Standard & Survival',
 function SoloIcon({name}){const paths={solo:'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l8-8m-4 0h4v4',book:'M3 5h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 7v15M6 9h3m-3 4h3m6-4h3m-3 4h3',puzzle:'M4 4h6v3a2 2 0 1 0 4 0V4h6v6h-3a2 2 0 1 0 0 4h3v6h-6v-3a2 2 0 1 0-4 0v3H4v-6h3a2 2 0 1 0 0-4H4z',search:'M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',plus:'M12 4v16M4 12h16',edit:'M4 16L16 4l4 4L8 20H4zM13 7l4 4',magic:'M4 20L16 8l4 4L8 24M17 2v5m-2-2h5M5 3v6M2 6h6'};return <span className="la-pixel-icon la-vector-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]||paths.book}/></svg></span>}
 function studyStats(q){const ratings=readRatings(q);return {known:q.questions.filter((_,i)=>ratings[i]===true).length,review:q.questions.filter((_,i)=>ratings[i]===false).length,due:dueCount(q)}}
 function groupedQuizzes(quizzes){const groups=new Map();for(const q of quizzes){if(!q.questions?.length)continue;const key=JSON.stringify([String(q.title).trim().toLowerCase(),isPracticeOnly(q),q.questions]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q)}return [...groups.values()].map(list=>{const q=list.reduce((best,q)=>{const a=studyStats(best),b=studyStats(q);return b.known+b.review>a.known+a.review?q:best},list[0]);return {q,ids:list.map(x=>x.id)}})}
-export function SoloHub({quizzes,history,onPlay,onStudy,favorites=[],onFavorite,onDelete,mode,setMode,onCreate,onEdit,onProgress,resumeSession,onResume,onDiscard,onImport,onDuplicate,onMetadata,onBackup,onRestore,onOffline,studyLog=[],preferences={},onSettings}){
- const [onlyFavorites,setOnlyFavorites]=useState(false),[search,setSearch]=useState(''),[sort,setSort]=useState('recent'),[mounted,setMounted]=useState(false),[subject,setSubject]=useState('all'),[folder,setFolder]=useState('all'),[dueOnly,setDueOnly]=useState(false),[error,setError]=useState('');
- const libraryDialog=useRef(null), librarySection=useRef(null), librarySearch=useRef(null);
- function focusLibrary(){librarySection.current?.scrollIntoView({block:'start'});librarySearch.current?.focus({preventScroll:true})}
- useEffect(()=>setMounted(true),[]);
- const current=modes.find(x=>x.id===mode)||modes[0];
- async function importFile(file,backup=false){if(!file)return;setError('');try{if(file.size>8*1024*1024)throw Error('Choose a JSON file no larger than 8 MB.');const raw=JSON.parse(await file.text());if(backup){onRestore(raw);return}onImport(validateImport(raw))}catch(e){setError(e.message||'Could not import this file.')}}
- const subjects=[...new Set(quizzes.map(q=>q.subject||'General'))].sort(),folders=[...new Set(quizzes.map(q=>q.folder||'Unfiled'))].sort();
- const entries=(mounted?groupedQuizzes(quizzes):quizzes.filter(q=>q.questions?.length).map(q=>({q,ids:[q.id]}))).map(({q,ids})=>{const attempts=history.filter(r=>ids.includes(r.quizId)&&r.mode==='solo');const stats=mounted?studyStats(q):{known:0,review:0,due:0};return {q,ids,favorite:ids.some(id=>favorites.includes(id)),attempts,best:Math.max(0,...attempts.map(r=>Number(r.score)||0)),last:Math.max(0,...attempts.map(r=>Date.parse(r.date)||0)),...stats}});
- const visible=entries.filter(({q,favorite})=>(!onlyFavorites||favorite)&&(q.title+' '+(q.subject||'General')+' '+(q.folder||'')).toLowerCase().includes(search.trim().toLowerCase())&&(subject==='all'||(q.subject||'General')===subject)&&(folder==='all'||(q.folder||'Unfiled')===folder)&&(!dueOnly||mode==='practice'||studyStats(q).due>0)).sort((a,b)=>sort==='az'?a.q.title.localeCompare(b.q.title):sort==='progress'?mode==='practice'?b.attempts.length-a.attempts.length:(b.known+b.review)/b.q.questions.length-(a.known+a.review)/a.q.questions.length:b.last-a.last);
- const due=entries.reduce((n,e)=>n+e.due,0),attempts=history.filter(r=>r.mode==='solo'),today=attempts.filter(r=>localDay(new Date(r.date))===localDay()).length,goal=preferences.goal||3,xp=soloXP(history,studyLog),dates=new Set([...attempts.map(r=>localDay(new Date(r.date))),...studyLog.map(r=>r.day)]);let streak=0,d=new Date();if(!dates.has(localDay(d)))d.setDate(d.getDate()-1);while(dates.has(localDay(d))){streak++;d.setDate(d.getDate()-1)}
- return <section className="la-stack la-solo-hub qa-compact-hub"><header className="la-banner la-solo-hero"><div className="la-hero-copy"><span className="la-ribbon">TRAINING ZONE / SOLO MODE</span><h2>Level up your knowledge.</h2><p>Practice quizzes, study flashcards, and strengthen recall at your own pace.</p></div><div className="la-hero-art" aria-hidden="true"><img className="la-hero-target" src="/assets/illustrations/solo.png" alt=""/><img className="la-hero-character" src="/assets/illustrations/solo-banner-character.png" alt=""/><span className="la-spark la-spark-one"/><span className="la-spark la-spark-two"/></div></header>
- <div className="qa-hub-metrics qa-solo-tools">{[['Study streak',streak+' days'],['Total XP',xp+' XP'],['Daily review',due+' cards due'],['Daily practice goal',today+'/'+goal+' sessions']].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
- {resumeSession&&<div className="qa-solo-tools qa-solo-hub-actions"><button className="green" onClick={onResume}>Resume {resumeSession.game?.title||'unfinished practice'}</button><button onClick={()=>{if(confirm('Discard your unfinished practice?'))onDiscard()}}>Discard saved attempt</button></div>}
- <h3 className="qa-hub-heading">Choose your learning mode</h3>
- <div className="la-modes" aria-label="Study mode">{modes.map(m=><button key={m.id} className={`la-mode la-${m.color} ${mode===m.id?'la-selected':''}`} aria-pressed={mode===m.id} onClick={()=>{setMode(m.id);setDueOnly(false)}}><span className="la-mode-art"><SoloIcon name={m.icon}/></span><span className="la-mode-copy"><strong>{m.title}</strong><small>{m.desc}</small></span>{mode===m.id&&<span className="la-mode-check" aria-hidden="true">✓</span>}</button>)}<button className="la-mode la-create-mode" onClick={onCreate}><span className="la-mode-art"><SoloIcon name="plus"/></span><span className="la-mode-copy"><strong>Create Quiz</strong><small>Manual or AI-assisted</small></span></button></div>
- <div className="qa-hub-columns"><section ref={librarySection} className="qa-hub-library la-panel" aria-label="Study Library"><div className="la-toolbar la-solo-toolbar"><div className="la-section-title"><SoloIcon name={current.icon}/><div><h3>{current.title}</h3><small>{visible.length} {visible.length===1?'quiz':'quizzes'} available</small></div></div><div className="la-search-controls"><label className="la-search"><SoloIcon name="search"/><input ref={librarySearch} aria-label="Search saved quizzes" placeholder="Search saved quizzes" value={search} onChange={e=>setSearch(e.target.value)}/></label><button className="la-favorite-filter" aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><span aria-hidden="true">★</span> Favorites</button><select aria-label="Sort quizzes" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recent practice</option><option value="az">Name: A–Z</option><option value="progress">{mode==='practice'?'Most practiced':'Most reviewed'}</option></select></div></div>
- <div className="qa-hub-filters qa-solo-tools"><details><summary>Subject &amp; folder filters</summary><div className="qa-solo-grid"><label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option value="all">All subjects</option>{subjects.map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Folder<select value={folder} onChange={e=>setFolder(e.target.value)}><option value="all">All folders</option>{folders.map(x=><option key={x} value={x}>{x}</option>)}</select></label></div><button onClick={()=>{setSubject('all');setFolder('all');setDueOnly(false);setSearch('');setOnlyFavorites(false)}}>Reset filters</button></details>{mode!=='practice'&&<label className="qa-solo-check"><input type="checkbox" checked={dueOnly} onChange={e=>setDueOnly(e.target.checked)}/> Show decks with due or new cards</label>}</div><div className="la-library">{visible.map(({q,ids,favorite,attempts,best,last,known,review})=>{const count=q.questions.length,pct=Math.round(100*known/count);return <article className={`la-panel la-quiz-tile la-${current.color}`} key={q.id}><div className="la-quiz-top"><SoloIcon name={current.icon}/><span className="la-tag">{count} {count===1?'QUESTION':'QUESTIONS'}</span><div className="la-tile-tools"><button className="la-star" aria-label={favorite?'Remove from favorites':'Add to favorites'} title={favorite?'Remove from favorites':'Add to favorites'} aria-pressed={favorite} onClick={()=>onFavorite(ids)}>{favorite?'★':'☆'}</button>{<button disabled={q.id==='starter'} className="la-edit" aria-label={`Edit ${q.title}`} title={q.id==='starter'?'Built-in quiz: duplicate to edit':'Edit saved quiz'} onClick={()=>onEdit(q)}><SoloIcon name="edit"/></button>}{<button disabled={!ids.some(id=>id!=='starter')} className="la-trash" aria-label={`Delete ${q.title}`} title={ids.some(id=>id!=='starter')?'Delete saved quiz':'Built-in quiz cannot be deleted'} onClick={()=>onDelete(ids,q.title)}><TrashIcon/></button>}</div></div><h3 title={q.title}>{q.title}</h3><small className="qa-solo-subject" title={(q.subject||'General')+(q.folder?' · '+q.folder:'')}>{q.subject||'General'}{q.folder?' · '+q.folder:''}</small><details className="qa-solo-tile-details"><summary>Manage</summary><div className="qa-solo-tile-actions"><button type="button" onClick={()=>onDuplicate(q)}>Duplicate</button><button type="button" onClick={()=>downloadJSON('quiz-'+q.id+'.json',portableQuiz(q))}>Export</button>{q.id!=='starter'&&<><button type="button" onClick={()=>{const value=prompt('Subject name',q.subject||'General');if(value!==null)onMetadata(q.id,{subject:value.trim().slice(0,100)||'General'})}}>Set subject</button><button type="button" onClick={()=>{const value=prompt('Folder name (empty = unfiled)',q.folder||'');if(value!==null)onMetadata(q.id,{folder:value.trim().slice(0,100)})}}>Set folder</button></>}</div></details>{mode==='practice'?<><div className="la-quiz-stats"><span><b>{attempts.length}</b> attempts</span><span><b>{best}</b> / {totalPoints(q)} pts best</span></div><small className="la-last">Last played: {last?new Date(last).toLocaleDateString():'Not yet'}</small></>:<><div className="la-quiz-stats"><span><b>{known}</b> known</span><span><b>{review}</b> need review</span><span><b>{count-known-review}</b> new</span><span><b>{mounted?dueCount(q):0}</b> due</span></div><div className="la-progress-row"><div className="la-progress" role="progressbar" aria-label="Known questions" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{width:`${pct}%`}}/></div><b>{pct}%</b></div></>}<button className="yellow la-quiz-action" onClick={()=>mode==='practice'?onPlay(q):onStudy(q,mode,dueOnly)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>{mode==='practice'?'Start practice':mode==='cards'?'Study flashcards':'Start active recall'}</button></article>})}</div>
- {!visible.length&&<div className="la-panel la-empty"><img src="/assets/illustrations/empty-quizzes.png" alt=""/><h3>{onlyFavorites?'No matching favorites':search?'No matching quizzes':'No saved quizzes yet'}</h3><p>{onlyFavorites?'Star a quiz to find it here.':search?'Try another search term.':'Create or save a quiz first to begin studying.'}</p>{(search||onlyFavorites||subject!=='all'||folder!=='all'||dueOnly)&&<button onClick={()=>{setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all');setDueOnly(false)}}>Show all quizzes</button>}</div>}</section><div role="complementary" aria-label="Solo study shortcuts" className="qa-hub-side qa-solo-tools"><article className="la-panel qa-hub-review"><h3>Daily review</h3><strong>{due} cards due</strong><button className="yellow" onClick={()=>{setMode('cards');setDueOnly(true);setSearch('');setOnlyFavorites(false);setSubject('all');setFolder('all')}}>Start review</button></article><article className="la-panel qa-hub-quick"><h3>Quick tools</h3><button onClick={onProgress}>Progress &amp; Rewards <span aria-hidden="true">›</span></button><button onClick={focusLibrary}>Study Library <span aria-hidden="true">›</span></button><button onClick={()=>libraryDialog.current?.showModal()}>Import / Export / Backup <span aria-hidden="true">›</span></button><button type="button" onClick={onSettings}>Study settings <span aria-hidden="true">›</span></button></article></div></div>
 
-<LearningMaterialsLibrary />
+export function SoloHub({
+  quizzes,
+  history,
+  onPlay,
+  onStudy,
+  favorites = [],
+  onFavorite,
+  onDelete,
+  mode,
+  setMode,
+  onCreate,
+  onEdit,
+  onProgress,
+  resumeSession,
+  onResume,
+  onDiscard,
+  onImport,
+  onDuplicate,
+  onMetadata,
+  onBackup,
+  onRestore,
+  onOffline,
+  studyLog = [],
+  preferences = {},
+  onSettings
+}) {
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('recent');
+  const [mounted, setMounted] = useState(false);
+  const [subject, setSubject] = useState('all');
+  const [folder, setFolder] = useState('all');
+  const [dueOnly, setDueOnly] = useState(false);
+  const [error, setError] = useState('');
+  const [recentItems, setRecentItems] = useState([]);
 
-<dialog
-  ref={libraryDialog}
-  className="qa-hub-dialog qa-solo-tools"
-  aria-labelledby="qa-library-title"
-  onClick={e => {
-    if (e.target === e.currentTarget) e.currentTarget.close();
-  }}
-></dialog>
- </section>
+  const libraryDialog = useRef(null);
+  const librarySection = useRef(null);
+  const librarySearch = useRef(null);
+
+  function focusLibrary() {
+    librarySection.current?.scrollIntoView({ block: 'start' });
+    librarySearch.current?.focus({ preventScroll: true });
+  }
+
+  // Load Recently Studied from local storage
+  useEffect(() => {
+    setMounted(true);
+
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem('qa-study-recent') || '[]'
+      );
+
+      if (Array.isArray(saved)) {
+        setRecentItems(saved);
+      }
+    } catch {
+      setRecentItems([]);
+    }
+  }, []);
+
+  // Record a quiz whenever the user opens it
+  function recordRecent(q, studyMode) {
+    const item = {
+      quizId: q.id,
+      title: q.title,
+      mode: studyMode,
+      openedAt: Date.now()
+    };
+
+    setRecentItems(previous => {
+      const updated = [
+        item,
+        ...previous.filter(x => x.quizId !== q.id)
+      ].slice(0, 8);
+
+      try {
+        localStorage.setItem(
+          'qa-study-recent',
+          JSON.stringify(updated)
+        );
+      } catch {
+        console.warn('Could not save recently studied quizzes.');
+      }
+
+      return updated;
+    });
+  }
+
+  // Open a quiz from Recently Studied
+  function openStudyItem(q, studyMode) {
+    recordRecent(q, studyMode);
+
+    if (studyMode === 'practice') {
+      onPlay(q);
+    } else {
+      onStudy(q, studyMode, false);
+    }
+  }
+
+  const current = modes.find(x => x.id === mode) || modes[0];
+
+  async function importFile(file, backup = false) {
+    if (!file) return;
+
+    setError('');
+
+    try {
+      if (file.size > 8 * 1024 * 1024) {
+        throw Error('Choose a JSON file no larger than 8 MB.');
+      }
+
+      const raw = JSON.parse(await file.text());
+
+      if (backup) {
+        onRestore(raw);
+        return;
+      }
+
+      onImport(validateImport(raw));
+    } catch (e) {
+      setError(e.message || 'Could not import this file.');
+    }
+  }
+
+  const subjects = [
+    ...new Set(quizzes.map(q => q.subject || 'General'))
+  ].sort();
+
+  const folders = [
+    ...new Set(quizzes.map(q => q.folder || 'Unfiled'))
+  ].sort();
+
+  const entries = (
+    mounted
+      ? groupedQuizzes(quizzes)
+      : quizzes
+          .filter(q => q.questions?.length)
+          .map(q => ({ q, ids: [q.id] }))
+  ).map(({ q, ids }) => {
+    const attempts = history.filter(
+      r => ids.includes(r.quizId) && r.mode === 'solo'
+    );
+
+    const stats = mounted
+      ? studyStats(q)
+      : { known: 0, review: 0, due: 0 };
+
+    return {
+      q,
+      ids,
+      favorite: ids.some(id => favorites.includes(id)),
+      attempts,
+      best: Math.max(
+        0,
+        ...attempts.map(r => Number(r.score) || 0)
+      ),
+      last: Math.max(
+        0,
+        ...attempts.map(r => Date.parse(r.date) || 0)
+      ),
+      ...stats
+    };
+  });
+
+  // Match recently studied quizzes with the current quiz collection
+  const recentEntries = recentItems
+    .map(item => ({
+      ...item,
+      entry: entries.find(
+        e => e.q.id === item.quizId || e.ids.includes(item.quizId)
+      )
+    }))
+    .filter(item => item.entry);
+
+  // Search, filter, and sort quizzes
+  const visible = entries
+    .filter(({ q, favorite }) =>
+      (!onlyFavorites || favorite) &&
+      (
+        q.title + ' ' +
+        (q.subject || 'General') + ' ' +
+        (q.folder || '')
+      )
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()) &&
+      (
+        subject === 'all' ||
+        (q.subject || 'General') === subject
+      ) &&
+      (
+        folder === 'all' ||
+        (q.folder || 'Unfiled') === folder
+      ) &&
+      (
+        !dueOnly ||
+        mode === 'practice' ||
+        studyStats(q).due > 0
+      )
+    )
+    .sort((a, b) =>
+      sort === 'az'
+        ? a.q.title.localeCompare(b.q.title)
+        : sort === 'progress'
+          ? mode === 'practice'
+            ? b.attempts.length - a.attempts.length
+            : (
+                (b.known + b.review) / b.q.questions.length
+              ) - (
+                (a.known + a.review) / a.q.questions.length
+              )
+          : b.last - a.last
+    );
+
+  const due = entries.reduce((n, e) => n + e.due, 0);
+
+  const attempts = history.filter(r => r.mode === 'solo');
+
+  const today = attempts.filter(
+    r => localDay(new Date(r.date)) === localDay()
+  ).length;
+
+  const goal = preferences.goal || 3;
+  const xp = soloXP(history, studyLog);
+
+  const dates = new Set([
+    ...attempts.map(r => localDay(new Date(r.date))),
+    ...studyLog.map(r => r.day)
+  ]);
+
+  let streak = 0;
+  let d = new Date();
+
+  if (!dates.has(localDay(d))) {
+    d.setDate(d.getDate() - 1);
+  }
+
+  while (dates.has(localDay(d))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+
+  return (
+    <section className="la-stack la-solo-hub qa-compact-hub">
+
+      {/* HERO */}
+      <header className="la-banner la-solo-hero">
+        <div className="la-hero-copy">
+          <span className="la-ribbon">
+            TRAINING ZONE / SOLO MODE
+          </span>
+
+          <h2>Level up your knowledge.</h2>
+
+          <p>
+            Practice quizzes, study flashcards, and strengthen
+            recall at your own pace.
+          </p>
+        </div>
+
+        <div className="la-hero-art" aria-hidden="true">
+          <img
+            className="la-hero-target"
+            src="/assets/illustrations/solo.png"
+            alt=""
+          />
+
+          <img
+            className="la-hero-character"
+            src="/assets/illustrations/solo-banner-character.png"
+            alt=""
+          />
+
+          <span className="la-spark la-spark-one" />
+          <span className="la-spark la-spark-two" />
+        </div>
+      </header>
+
+      {/* STUDY METRICS */}
+      <div className="qa-hub-metrics qa-solo-tools">
+        {[
+          ['Study streak', streak + ' days'],
+          ['Total XP', xp + ' XP'],
+          ['Daily review', due + ' cards due'],
+          ['Daily practice goal', today + '/' + goal + ' sessions']
+        ].map(([label, value]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+
+      {/* RESUME SESSION */}
+      {resumeSession && (
+        <div className="qa-solo-tools qa-solo-hub-actions">
+          <button className="green" onClick={onResume}>
+            Resume {resumeSession.game?.title || 'unfinished practice'}
+          </button>
+
+          <button
+            onClick={() => {
+              if (confirm('Discard your unfinished practice?')) {
+                onDiscard();
+              }
+            }}
+          >
+            Discard saved attempt
+          </button>
+        </div>
+      )}
+
+      {/* LEARNING MODES */}
+      <h3 className="qa-hub-heading">
+        Choose your learning mode
+      </h3>
+
+      <div className="la-modes" aria-label="Study mode">
+        {modes.map(m => (
+          <button
+            key={m.id}
+            className={`la-mode la-${m.color} ${
+              mode === m.id ? 'la-selected' : ''
+            }`}
+            aria-pressed={mode === m.id}
+            onClick={() => {
+              setMode(m.id);
+              setDueOnly(false);
+            }}
+          >
+            <span className="la-mode-art">
+              <SoloIcon name={m.icon} />
+            </span>
+
+            <span className="la-mode-copy">
+              <strong>{m.title}</strong>
+              <small>{m.desc}</small>
+            </span>
+
+            {mode === m.id && (
+              <span className="la-mode-check" aria-hidden="true">
+                ✓
+              </span>
+            )}
+          </button>
+        ))}
+
+        <button
+          className="la-mode la-create-mode"
+          onClick={onCreate}
+        >
+          <span className="la-mode-art">
+            <SoloIcon name="plus" />
+          </span>
+
+          <span className="la-mode-copy">
+            <strong>Create Quiz</strong>
+            <small>Manual or AI-assisted</small>
+          </span>
+        </button>
+      </div>
+
+      {/* RECENTLY STUDIED */}
+      {recentEntries.length > 0 && (
+        <section className="la-panel qa-solo-tools qa-recent-study">
+          <div className="la-section-title">
+            <div>
+              <h3>Recently Studied</h3>
+              <small>Continue where you left off</small>
+            </div>
+          </div>
+
+          <div className="qa-recent-list">
+            {recentEntries.slice(0, 5).map(item => {
+              const q = item.entry.q;
+
+              const modeName =
+                item.mode === 'practice'
+                  ? 'Practice'
+                  : item.mode === 'cards'
+                    ? 'Flashcards'
+                    : 'Active Recall';
+
+              return (
+                <article
+                  className="qa-recent-item"
+                  key={item.quizId}
+                >
+                  <div>
+                    <strong>{q.title}</strong>
+
+                    <small>
+                      {q.subject || 'General'} · {modeName}
+                    </small>
+
+                    <small>
+                      Last opened:{' '}
+                      {new Date(item.openedAt).toLocaleString()}
+                    </small>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="yellow"
+                    onClick={() => openStudyItem(q, item.mode)}
+                  >
+                    Continue
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* MAIN LIBRARY AND QUICK TOOLS */}
+      <div className="qa-hub-columns">
+
+        <section
+          ref={librarySection}
+          className="qa-hub-library la-panel"
+          aria-label="Study Library"
+        >
+
+          {/* LIBRARY TOOLBAR */}
+          <div className="la-toolbar la-solo-toolbar">
+            <div className="la-section-title">
+              <SoloIcon name={current.icon} />
+
+              <div>
+                <h3>{current.title}</h3>
+
+                <small>
+                  {visible.length}{' '}
+                  {visible.length === 1 ? 'quiz' : 'quizzes'} available
+                </small>
+              </div>
+            </div>
+
+            <div className="la-search-controls">
+              <label className="la-search">
+                <SoloIcon name="search" />
+
+                <input
+                  ref={librarySearch}
+                  aria-label="Search saved quizzes"
+                  placeholder="Search saved quizzes"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </label>
+
+              <button
+                className="la-favorite-filter"
+                aria-pressed={onlyFavorites}
+                onClick={() => setOnlyFavorites(v => !v)}
+              >
+                <span aria-hidden="true">★</span> Favorites
+              </button>
+
+              <select
+                aria-label="Sort quizzes"
+                value={sort}
+                onChange={e => setSort(e.target.value)}
+              >
+                <option value="recent">Recent practice</option>
+                <option value="az">Name: A–Z</option>
+                <option value="progress">
+                  {mode === 'practice'
+                    ? 'Most practiced'
+                    : 'Most reviewed'}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          {/* FILTERS */}
+          <div className="qa-hub-filters qa-solo-tools">
+            <details>
+              <summary>Subject &amp; folder filters</summary>
+
+              <div className="qa-solo-grid">
+                <label>
+                  Subject
+
+                  <select
+                    value={subject}
+                    onChange={e => setSubject(e.target.value)}
+                  >
+                    <option value="all">All subjects</option>
+
+                    {subjects.map(x => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Folder
+
+                  <select
+                    value={folder}
+                    onChange={e => setFolder(e.target.value)}
+                  >
+                    <option value="all">All folders</option>
+
+                    {folders.map(x => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSubject('all');
+                  setFolder('all');
+                  setDueOnly(false);
+                  setSearch('');
+                  setOnlyFavorites(false);
+                }}
+              >
+                Reset filters
+              </button>
+            </details>
+
+            {mode !== 'practice' && (
+              <label className="qa-solo-check">
+                <input
+                  type="checkbox"
+                  checked={dueOnly}
+                  onChange={e => setDueOnly(e.target.checked)}
+                />
+
+                Show decks with due or new cards
+              </label>
+            )}
+          </div>
+
+          {/* QUIZ CARDS */}
+          <div className="la-library">
+            {visible.map(({
+              q,
+              ids,
+              favorite,
+              attempts,
+              best,
+              last,
+              known,
+              review
+            }) => {
+              const count = q.questions.length;
+              const pct = Math.round(100 * known / count);
+
+              return (
+                <article
+                  className={`la-panel la-quiz-tile la-${current.color}`}
+                  key={q.id}
+                >
+                  <div className="la-quiz-top">
+                    <SoloIcon name={current.icon} />
+
+                    <span className="la-tag">
+                      {count} {count === 1 ? 'QUESTION' : 'QUESTIONS'}
+                    </span>
+
+                    <div className="la-tile-tools">
+                      <button
+                        className="la-star"
+                        aria-label={
+                          favorite
+                            ? 'Remove from favorites'
+                            : 'Add to favorites'
+                        }
+                        title={
+                          favorite
+                            ? 'Remove from favorites'
+                            : 'Add to favorites'
+                        }
+                        aria-pressed={favorite}
+                        onClick={() => onFavorite(ids)}
+                      >
+                        {favorite ? '★' : '☆'}
+                      </button>
+
+                      <button
+                        disabled={q.id === 'starter'}
+                        className="la-edit"
+                        aria-label={`Edit ${q.title}`}
+                        title={
+                          q.id === 'starter'
+                            ? 'Built-in quiz: duplicate to edit'
+                            : 'Edit saved quiz'
+                        }
+                        onClick={() => onEdit(q)}
+                      >
+                        <SoloIcon name="edit" />
+                      </button>
+
+                      <button
+                        disabled={!ids.some(id => id !== 'starter')}
+                        className="la-trash"
+                        aria-label={`Delete ${q.title}`}
+                        title={
+                          ids.some(id => id !== 'starter')
+                            ? 'Delete saved quiz'
+                            : 'Built-in quiz cannot be deleted'
+                        }
+                        onClick={() => onDelete(ids, q.title)}
+                      >
+                        <TrashIcon />
+                      </button>
+                    </div>
+                  </div>
+
+                  <h3 title={q.title}>{q.title}</h3>
+
+                  <small
+                    className="qa-solo-subject"
+                    title={
+                      (q.subject || 'General') +
+                      (q.folder ? ' · ' + q.folder : '')
+                    }
+                  >
+                    {q.subject || 'General'}
+                    {q.folder ? ' · ' + q.folder : ''}
+                  </small>
+
+                  {/* QUIZ MANAGEMENT */}
+                  <details className="qa-solo-tile-details">
+                    <summary>Manage</summary>
+
+                    <div className="qa-solo-tile-actions">
+                      <button
+                        type="button"
+                        onClick={() => onDuplicate(q)}
+                      >
+                        Duplicate
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadJSON(
+                            'quiz-' + q.id + '.json',
+                            portableQuiz(q)
+                          )
+                        }
+                      >
+                        Export
+                      </button>
+
+                      {q.id !== 'starter' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const value = prompt(
+                                'Subject name',
+                                q.subject || 'General'
+                              );
+
+                              if (value !== null) {
+                                onMetadata(q.id, {
+                                  subject: value.trim().slice(0, 100) || 'General'
+                                });
+                              }
+                            }}
+                          >
+                            Set subject
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const value = prompt(
+                                'Folder name (empty = unfiled)',
+                                q.folder || ''
+                              );
+
+                              if (value !== null) {
+                                onMetadata(q.id, {
+                                  folder: value.trim().slice(0, 100)
+                                });
+                              }
+                            }}
+                          >
+                            Set folder
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </details>
+
+                  {/* PRACTICE OR STUDY STATISTICS */}
+                  {mode === 'practice' ? (
+                    <>
+                      <div className="la-quiz-stats">
+                        <span>
+                          <b>{attempts.length}</b> attempts
+                        </span>
+
+                        <span>
+                          <b>{best}</b> / {totalPoints(q)} pts best
+                        </span>
+                      </div>
+
+                      <small className="la-last">
+                        Last played:{' '}
+                        {last
+                          ? new Date(last).toLocaleDateString()
+                          : 'Not yet'}
+                      </small>
+                    </>
+                  ) : (
+                    <>
+                      <div className="la-quiz-stats">
+                        <span>
+                          <b>{known}</b> known
+                        </span>
+
+                        <span>
+                          <b>{review}</b> need review
+                        </span>
+
+                        <span>
+                          <b>{count - known - review}</b> new
+                        </span>
+
+                        <span>
+                          <b>{mounted ? dueCount(q) : 0}</b> due
+                        </span>
+                      </div>
+
+                      <div className="la-progress-row">
+                        <div
+                          className="la-progress"
+                          role="progressbar"
+                          aria-label="Known questions"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={pct}
+                        >
+                          <span style={{ width: `${pct}%` }} />
+                        </div>
+
+                        <b>{pct}%</b>
+                      </div>
+                    </>
+                  )}
+
+                  {/* CORRECTLY PLACED START BUTTON */}
+                  <button
+                    type="button"
+                    className="yellow la-quiz-action"
+                    onClick={() => {
+                      recordRecent(q, mode);
+
+                      if (mode === 'practice') {
+                        onPlay(q);
+                      } else {
+                        onStudy(q, mode, dueOnly);
+                      }
+                    }}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path d="M7 4v16l13-8z" />
+                    </svg>
+
+                    {mode === 'practice'
+                      ? 'Start practice'
+                      : mode === 'cards'
+                        ? 'Study flashcards'
+                        : 'Start active recall'}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* EMPTY STATE */}
+          {!visible.length && (
+            <div className="la-panel la-empty">
+              <img
+                src="/assets/illustrations/empty-quizzes.png"
+                alt=""
+              />
+
+              <h3>
+                {onlyFavorites
+                  ? 'No matching favorites'
+                  : search
+                    ? 'No matching quizzes'
+                    : 'No saved quizzes yet'}
+              </h3>
+
+              <p>
+                {onlyFavorites
+                  ? 'Star a quiz to find it here.'
+                  : search
+                    ? 'Try another search term.'
+                    : 'Create or save a quiz first to begin studying.'}
+              </p>
+
+              {(search ||
+                onlyFavorites ||
+                subject !== 'all' ||
+                folder !== 'all' ||
+                dueOnly) && (
+                <button
+                  onClick={() => {
+                    setSearch('');
+                    setOnlyFavorites(false);
+                    setSubject('all');
+                    setFolder('all');
+                    setDueOnly(false);
+                  }}
+                >
+                  Show all quizzes
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* SIDE TOOLS */}
+        <div
+          role="complementary"
+          aria-label="Solo study shortcuts"
+          className="qa-hub-side qa-solo-tools"
+        >
+          <article className="la-panel qa-hub-review">
+            <h3>Daily review</h3>
+
+            <strong>{due} cards due</strong>
+
+            <button
+              className="yellow"
+              onClick={() => {
+                setMode('cards');
+                setDueOnly(true);
+                setSearch('');
+                setOnlyFavorites(false);
+                setSubject('all');
+                setFolder('all');
+              }}
+            >
+              Start review
+            </button>
+          </article>
+
+          <article className="la-panel qa-hub-quick">
+            <h3>Quick tools</h3>
+
+            <button onClick={onProgress}>
+              Progress &amp; Rewards
+              <span aria-hidden="true">›</span>
+            </button>
+
+            <button onClick={focusLibrary}>
+              Study Library
+              <span aria-hidden="true">›</span>
+            </button>
+
+            <button onClick={() => libraryDialog.current?.showModal()}>
+              Import / Export / Backup
+              <span aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" onClick={onSettings}>
+              Study settings
+              <span aria-hidden="true">›</span>
+            </button>
+          </article>
+        </div>
+      </div>
+
+      {/* KEEP THE EXISTING LEARNING MATERIALS LIBRARY */}
+      <LearningMaterialsLibrary />
+
+      {/* EXISTING DIALOG */}
+      <dialog
+        ref={libraryDialog}
+        className="qa-hub-dialog qa-solo-tools"
+        aria-labelledby="qa-library-title"
+        onClick={e => {
+          if (e.target === e.currentTarget) {
+            e.currentTarget.close();
+          }
+        }}
+      />
+    </section>
+  );
 }
-
 
 function TrashIcon(){return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></svg>}
 export function StudyDeck({quiz,initialMode='cards',onBack,favorite=false,onFavorite,preferences,onStudyRate,initialDueOnly=false}){

@@ -406,3 +406,46 @@ main:has(>.la-aligned-study)>header h1{font-size:clamp(19px,1.65vw,25px);line-he
 [data-theme=dark] .la-aligned-study .la-tools-panel small,[data-theme=dark] .la-aligned-study .la-card-kind{color:#e0dbea;opacity:1}
 @media(max-width:1150px){.la-solo-hub .la-modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.la-solo-hub .la-modes,.la-create-options{grid-template-columns:1fr}}
+
+.qa-recent-study {
+  margin-bottom: 20px;
+  padding: 18px;
+}
+
+.qa-recent-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.qa-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 10px;
+}
+
+.qa-recent-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.qa-recent-item strong {
+  overflow-wrap: anywhere;
+}
+
+.qa-recent-item small {
+  opacity: 0.75;
+}
+
+@media (max-width: 520px) {
+  .qa-recent-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
