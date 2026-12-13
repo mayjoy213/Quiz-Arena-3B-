@@ -1,4 +1,4 @@
-# May Joy Runas (May)
+# May Joy Runas (MayJoy)
 
 
 - **Course Role:** DevOps Lead
